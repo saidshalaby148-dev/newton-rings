@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Newton's Rings Simulation — Thin-Film Interference (BSC121)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+            background-color: #0b1120;
+            color: #f1f5f9;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        /* Custom Range Sliders */
+        input[type="range"].lab-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: #1e293b;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].lab-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent-color, #f59e0b);
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 10px var(--accent-color, #f59e0b);
+            cursor: pointer;
+        }
+        input[type="range"].lab-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent-color, #f59e0b);
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 10px var(--accent-color, #f59e0b);
+            cursor: pointer;
+        }
+        /* Rings viewport container with explicit aspect ratio */
+        #ringsViewport {
+            position: relative;
+            width: 100%;
+            max-width: 460px;
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #020617;
+            border: 1px solid #334155;
+            touch-action: none;
+            box-shadow: 0 0 28px -8px var(--accent-glow, rgba(245, 158, 11, 0.35));
+        }
+        #ringsCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        /* Ruler container */
+        #rulerContainer {
+            position: relative;
+            width: 100%;
+            height: 92px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #070b14;
+            border: 1px solid #334155;
+            touch-action: none;
+        }
+        #rulerCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: ew-resize;
+        }
+        /* Drum SVG wrapper */
+        #drumSvgWrapper {
+            width: 132px;
+            height: 132px;
+            touch-action: none;
+            user-select: none;
+            cursor: grab;
+        }
+        #drumSvgWrapper:active {
+            cursor: grabbing;
+        }
+        /* Graph container */
+        #graphContainer {
+            position: relative;
+            width: 100%;
+            height: 260px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #070b14;
+            border: 1px solid #334155;
+        }
+        #graphCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Message -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-amber-500/60 text-amber-200 text-xs sm:text-sm font-semibold shadow-2xl max-w-[92vw] text-center"></div>
+
+    <!-- Header -->
+    <header class="w-full border-b border-slate-800 bg-[#0b1120]/95 backdrop-blur sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div id="logoBadge" class="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center border border-amber-500/40 bg-amber-500/10 text-amber-400">
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9" opacity="0.95"></circle>
+                        <circle cx="12" cy="12" r="6" opacity="0.7"></circle>
+                        <circle cx="12" cy="12" r="3" opacity="0.45"></circle>
+                        <circle cx="12" cy="12" r="1" fill="currentColor"></circle>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-extrabold text-white leading-tight break-words">Newton's Rings Simulation</h1>
+                    <p class="text-xs text-slate-400 leading-snug break-words">Thin-Film Interference (BSC121)</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="loadLabDataBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 transition active:scale-95">
+                    Load My Lab Data (590 nm)
+                </button>
+                <button id="resetBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                    Reset Simulation
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-6xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6 flex-1 space-y-5">
+
+        <!-- Top Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- Left Column: Rings Viewport + Traveling Microscope Scale (7 cols on lg) -->
+            <div class="lg:col-span-7 space-y-4 w-full min-w-0">
+
+                <!-- 1. Interactive Newton's Rings Card -->
+                <section class="bg-[#111827] border border-slate-800 rounded-2xl p-3 sm:p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                            <h2 class="text-sm font-bold text-white leading-tight">Interference Pattern</h2>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-200 bg-slate-800/90 px-2.5 py-1.5 rounded-lg border border-slate-700 cursor-pointer select-none">
+                                <input id="toggleCrosshair" type="checkbox" checked class="accent-amber-500 w-3.5 h-3.5">
+                                Crosshair
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-200 bg-slate-800/90 px-2.5 py-1.5 rounded-lg border border-slate-700 cursor-pointer select-none">
+                                <input id="toggleLabels" type="checkbox" checked class="accent-amber-500 w-3.5 h-3.5">
+                                Ring Labels
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Explicit Aspect-Ratio Canvas Container -->
+                    <div id="ringsViewport">
+                        <canvas id="ringsCanvas" width="460" height="460"></canvas>
+
+                        <!-- Floating Live Position Badge -->
+                        <div class="absolute top-2.5 left-2.5 bg-slate-950/80 backdrop-blur-sm border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-[11px] font-mono-num pointer-events-none leading-relaxed">
+                            <div class="flex items-center gap-2">
+                                <span class="text-slate-400">Position:</span>
+                                <span id="badgePos" class="text-amber-400 font-bold">4.000 cm</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-slate-400">Offset (r):</span>
+                                <span id="badgeOffset" class="text-cyan-400 font-bold">0.0000 cm</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Clean Wrapped Hint Inside Card -->
+                    <p class="text-[11px] text-slate-400 text-center leading-snug px-2">
+                        Drag horizontally on the rings, scrub the ruler, or rotate the micrometer drum below to align the crosshair.
+                    </p>
+                </section>
+
+                <!-- 2. Traveling Microscope Scale & Micrometer Drum Card -->
+                <section class="bg-[#111827] border border-slate-800 rounded-2xl p-3 sm:p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                            Traveling Microscope Scale &amp; Micrometer Drum
+                        </h2>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-num">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-slate-300 whitespace-nowrap">Pitch = 0.050 cm</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-amber-300 whitespace-nowrap">L.C. = 0.001 cm</span>
+                        </div>
+                    </div>
+
+                    <!-- Horizontal Main Scale & Vernier Ruler -->
+                    <div class="space-y-2">
+                        <div id="rulerContainer">
+                            <canvas id="rulerCanvas" width="460" height="92"></canvas>
+                        </div>
+
+                        <!-- Range Slider Synced to Position (3.75 cm to 4.25 cm) -->
+                        <div class="px-1">
+                            <input id="positionSlider" type="range" min="3.750" max="4.250" step="0.001" value="4.000" class="lab-slider" aria-label="Microscope position slider">
+                            <div class="flex justify-between text-[10px] font-mono-num text-slate-500 mt-1">
+                                <span>3.75 cm</span>
+                                <span>4.00 cm (Center)</span>
+                                <span>4.25 cm</span>
+                            </div>
+                        </div>
+
+                        <!-- Readout Breakdown -->
+                        <div class="grid grid-cols-3 gap-2 text-center font-mono-num">
+                            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+                                <div class="text-[10px] text-slate-400 font-sans">Main Scale</div>
+                                <div id="msrVal" class="text-xs sm:text-sm font-bold text-slate-100 mt-0.5">4.000 cm</div>
+                            </div>
+                            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+                                <div class="text-[10px] text-slate-400 font-sans">Drum (CSR)</div>
+                                <div id="csrVal" class="text-xs sm:text-sm font-bold text-amber-400 mt-0.5">0 / 50</div>
+                            </div>
+                            <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-2">
+                                <div class="text-[10px] text-slate-400 font-sans">Total</div>
+                                <div id="totalVal" class="text-xs sm:text-sm font-bold text-emerald-400 mt-0.5">4.000 cm</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Micrometer Drum + Fine Controls + Record Buttons -->
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center pt-1">
+                        <!-- Rotatable Drum SVG (5 cols) -->
+                        <div class="sm:col-span-5 flex flex-col items-center justify-center bg-[#070b14] border border-slate-800 rounded-xl p-2.5">
+                            <div id="drumSvgWrapper">
+                                <svg id="drumSvg" viewBox="0 0 140 140" class="w-full h-full">
+                                    <!-- Fixed Top Red Index Arrow -->
+                                    <polygon points="70,12 64,2 76,2" fill="#ef4444"></polygon>
+                                    <!-- Rotating Circular Scale Group -->
+                                    <g id="drumRotor" transform="rotate(0 70 70)">
+                                        <circle cx="70" cy="70" r="56" fill="#0f172a" stroke="#475569" stroke-width="2"></circle>
+                                        <g id="drumTicks"></g>
+                                        <circle cx="70" cy="70" r="34" fill="#1e293b" stroke="#64748b" stroke-width="1.5"></circle>
+                                        <circle cx="70" cy="43" r="3.5" fill="#f59e0b"></circle>
+                                    </g>
+                                    <!-- Static Center Readout -->
+                                    <text x="70" y="66" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="Inter, sans-serif" font-weight="600">DRUM</text>
+                                    <text id="drumCenterNum" x="70" y="81" text-anchor="middle" fill="#f59e0b" font-size="14" font-family="JetBrains Mono, monospace" font-weight="700">00</text>
+                                </svg>
+                            </div>
+                            <span class="text-[10px] text-slate-400 mt-1">Drag or scroll gear to rotate</span>
+                        </div>
+
+                        <!-- Step Buttons & Record Controls (7 cols) -->
+                        <div class="sm:col-span-7 space-y-2.5">
+                            <div class="grid grid-cols-4 gap-1.5 font-mono-num">
+                                <button type="button" data-step="-0.01" class="step-btn py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 active:scale-95">-0.01</button>
+                                <button type="button" data-step="-0.001" class="step-btn py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-amber-300 active:scale-95">-0.001</button>
+                                <button type="button" data-step="0.001" class="step-btn py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-amber-300 active:scale-95">+0.001</button>
+                                <button type="button" data-step="0.01" class="step-btn py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 active:scale-95">+0.01</button>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                                <label for="recordOrderSelect" class="text-xs text-slate-300 font-semibold">Ring Order (m):</label>
+                                <select id="recordOrderSelect" class="bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1 text-xs font-mono-num text-white focus:outline-none focus:border-amber-500">
+                                    <option value="1">m = 1</option>
+                                    <option value="2">m = 2</option>
+                                    <option value="3">m = 3</option>
+                                    <option value="4">m = 4</option>
+                                    <option value="5">m = 5</option>
+                                    <option value="6">m = 6</option>
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="recordLmBtn" type="button" class="py-2 px-2 rounded-xl text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition active:scale-95">
+                                    Record Lₘ
+                                </button>
+                                <button id="recordRmBtn" type="button" class="py-2 px-2 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 transition active:scale-95">
+                                    Record Rₘ
+                                </button>
+                            </div>
+                            <button id="centerBtn" type="button" class="w-full py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                                Snap to Center (4.000 cm)
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column: Controls Panel + Optical Setup Diagram (5 cols on lg) -->
+            <div class="lg:col-span-5 space-y-4 w-full min-w-0">
+
+                <!-- 3. Controls Panel -->
+                <section class="bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-4">
+                    <h2 class="text-sm font-bold text-white border-b border-slate-800 pb-2">Experimental Controls</h2>
+
+                    <!-- Wavelength -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs sm:text-sm">
+                            <label for="wavelengthSlider" class="text-slate-300 font-semibold">Wavelength (λ)</label>
+                            <div class="flex items-center gap-1.5 font-mono-num">
+                                <span id="colorSwatch" class="w-3.5 h-3.5 rounded-full border border-white/40 inline-block"></span>
+                                <span id="wavelengthVal" class="text-amber-300 font-bold">590 nm</span>
+                            </div>
+                        </div>
+                        <input id="wavelengthSlider" type="range" min="380" max="750" step="1" value="590" class="lab-slider">
+                        <div class="h-1.5 w-full rounded-full" style="background: linear-gradient(to right, #8b00ff, #0000ff, #00ffff, #00ff00, #ffff00, #ff7f00, #ff0000);"></div>
+                    </div>
+
+                    <!-- Radius of Curvature R -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs sm:text-sm">
+                            <label for="radiusSlider" class="text-slate-300 font-semibold">Radius of Curvature (R)</label>
+                            <span id="radiusVal" class="font-mono-num text-white font-bold">42.0 cm</span>
+                        </div>
+                        <input id="radiusSlider" type="range" min="20" max="120" step="0.5" value="42" class="lab-slider">
+                    </div>
+
+                    <!-- Visible Rings m -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs sm:text-sm">
+                            <label for="ringsSlider" class="text-slate-300 font-semibold">Number of Visible Rings (m)</label>
+                            <span id="ringsVal" class="font-mono-num text-white font-bold">6</span>
+                        </div>
+                        <input id="ringsSlider" type="range" min="3" max="12" step="1" value="6" class="lab-slider">
+                    </div>
+
+                    <!-- Medium Refractive Index n -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs sm:text-sm">
+                            <span class="text-slate-300 font-semibold">Medium Refractive Index (n)</span>
+                            <span id="nVal" class="font-mono-num text-cyan-300 font-bold">1.00</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" data-n="1.00" class="n-btn py-2 px-1 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50 transition">Air (1.00)</button>
+                            <button type="button" data-n="1.33" class="n-btn py-2 px-1 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Water (1.33)</button>
+                            <button type="button" data-n="1.50" class="n-btn py-2 px-1 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Oil (1.50)</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Key Formula Summary Card -->
+                <section class="bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-2">
+                    <h2 class="text-sm font-bold text-white">Key Equations</h2>
+                    <div class="bg-[#070b14] border border-slate-800 rounded-xl p-3 font-mono-num text-xs text-slate-300 space-y-1.5">
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Dark ring condition:</span>
+                            <span class="text-amber-300">2nt = mλ</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Ring radius squared:</span>
+                            <span class="text-cyan-300">rₘ² = (mRλ) / n</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Graph Slope (Air):</span>
+                            <span class="text-emerald-300">Slope = λR</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Bottom Grid: Data Table + Best-Fit Graph -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+            <!-- 4. Live Data Table (6 cols) -->
+            <section class="lg:col-span-6 bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-3 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-white">Live Data Table</h2>
+                    <span id="tableModeBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Theoretical</span>
+                </div>
+                <div class="w-full overflow-x-auto rounded-xl border border-slate-800">
+                    <table class="w-full min-w-[440px] text-xs text-center font-mono-num">
+                        <thead class="bg-slate-900 text-slate-300 border-b border-slate-800">
+                            <tr>
+                                <th class="py-2.5 px-2 font-sans">m</th>
+                                <th class="py-2.5 px-2">Lₘ (cm)</th>
+                                <th class="py-2.5 px-2">Rₘ (cm)</th>
+                                <th class="py-2.5 px-2">Dₘ (cm)</th>
+                                <th class="py-2.5 px-2">rₘ (cm)</th>
+                                <th class="py-2.5 px-2 text-amber-400">rₘ² (cm²)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody" class="divide-y divide-slate-800/80 bg-[#070b14]"></tbody>
+                    </table>
+                </div>
+                <p class="text-[11px] text-slate-400">Tap any row to snap the microscope crosshair to that ring.</p>
+            </section>
+
+            <!-- 5. Live Best-Fit Regression Graph (6 cols) -->
+            <section class="lg:col-span-6 bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-3 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-white">Best-Fit Graph (rₘ² × 10⁻³ vs m)</h2>
+                        <p id="fitEqText" class="text-[11px] font-mono-num text-slate-400 mt-0.5">y = 2.478x + 0.000</p>
+                    </div>
+                    <span id="slopeBadge" class="text-[11px] font-mono-num font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40">
+                        Slope: 2.478×10⁻³
+                    </span>
+                </div>
+                <div id="graphContainer">
+                    <canvas id="graphCanvas" width="460" height="260"></canvas>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 text-xs font-mono-num">
+                    <div class="bg-[#070b14] border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <span class="text-slate-400 font-sans">Derived R:</span>
+                        <span id="derivedRVal" class="font-bold text-cyan-300">42.0 cm</span>
+                    </div>
+                    <div class="bg-[#070b14] border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <span class="text-slate-400 font-sans">λ (Sodium):</span>
+                        <span id="derivedLambdaVal" class="font-bold text-emerald-300">590 nm</span>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="border-t border-slate-800/80 py-3.5 text-center text-[11px] text-slate-500">
+        Newton's Rings Simulation — Thin-Film Interference (BSC121)
+    </footer>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =====================================================
+            // State & Constants
+            // =====================================================
+            const CENTER_CM = 4.000;
+            const MIN_POS_CM = 3.750;
+            const MAX_POS_CM = 4.250;
+            const PITCH_CM = 0.050;
+            const DRUM_DIVISIONS = 50;
+            const LEAST_COUNT = PITCH_CM / DRUM_DIVISIONS; // 0.001 cm
+
+            const LAB_DATA = [
+                { m: 1, Lm: 3.984, Rm: 3.921 },
+                { m: 2, Lm: 4.000, Rm: 3.896 },
+                { m: 3, Lm: 4.031, Rm: 3.881 },
+                { m: 4, Lm: 4.045, Rm: 3.861 },
+                { m: 5, Lm: 4.063, Rm: 3.842 }
+            ];
+
+            const state = {
+                wavelength: 590,
+                R: 42.0,
+                numRings: 6,
+                n: 1.00,
+                positionCm: 4.000,
+                showCrosshair: true,
+                showLabels: true,
+                selectedM: 1,
+                mode: 'theoretical', // 'theoretical' | 'lab' | 'manual'
+                manual: {} // { [m]: { Lm?, Rm? } }
+            };
+
+            // =====================================================
+            // DOM References
+            // =====================================================
+            const ringsViewport = document.getElementById('ringsViewport');
+            const ringsCanvas = document.getElementById('ringsCanvas');
+            const ringsCtx = ringsCanvas.getContext('2d');
+
+            const rulerContainer = document.getElementById('rulerContainer');
+            const rulerCanvas = document.getElementById('rulerCanvas');
+            const rulerCtx = rulerCanvas.getContext('2d');
+
+            const graphContainer = document.getElementById('graphContainer');
+            const graphCanvas = document.getElementById('graphCanvas');
+            const graphCtx = graphCanvas.getContext('2d');
+
+            const drumSvgWrapper = document.getElementById('drumSvgWrapper');
+            const drumRotor = document.getElementById('drumRotor');
+            const drumTicks = document.getElementById('drumTicks');
+            const drumCenterNum = document.getElementById('drumCenterNum');
+
+            const toastEl = document.getElementById('toast');
+            let toastTimer = null;
+
+            function showToast(msg) {
+                toastEl.textContent = msg;
+                toastEl.classList.remove('hidden');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+            }
+
+            // =====================================================
+            // Build SVG Micrometer Drum Ticks (0-49)
+            // =====================================================
+            function buildDrumTicks() {
+                const ns = 'http://www.w3.org/2000/svg';
+                drumTicks.innerHTML = '';
+                for (let i = 0; i < DRUM_DIVISIONS; i++) {
+                    const angleDeg = (i / DRUM_DIVISIONS) * 360 - 90;
+                    const rad = (angleDeg * Math.PI) / 180;
+                    const isMajor = i % 5 === 0;
+                    const rOuter = 55;
+                    const rInner = isMajor ? 45 : 49;
+
+                    const line = document.createElementNS(ns, 'line');
+                    line.setAttribute('x1', (70 + Math.cos(rad) * rInner).toFixed(2));
+                    line.setAttribute('y1', (70 + Math.sin(rad) * rInner).toFixed(2));
+                    line.setAttribute('x2', (70 + Math.cos(rad) * rOuter).toFixed(2));
+                    line.setAttribute('y2', (70 + Math.sin(rad) * rOuter).toFixed(2));
+                    line.setAttribute('stroke', isMajor ? '#f59e0b' : '#64748b');
+                    line.setAttribute('stroke-width', isMajor ? '2' : '1');
+                    drumTicks.appendChild(line);
+
+                    if (i % 10 === 0) {
+                        const rText = 39;
+                        const text = document.createElementNS(ns, 'text');
+                        text.setAttribute('x', (70 + Math.cos(rad) * rText).toFixed(2));
+                        text.setAttribute('y', (70 + Math.sin(rad) * rText).toFixed(2));
+                        text.setAttribute('fill', '#e2e8f0');
+                        text.setAttribute('font-size', '7.5');
+                        text.setAttribute('font-weight', '700');
+                        text.setAttribute('font-family', 'JetBrains Mono, monospace');
+                        text.setAttribute('text-anchor', 'middle');
+                        text.setAttribute('dominant-baseline', 'central');
+                        text.textContent = String(i);
+                        drumTicks.appendChild(text);
+                    }
+                }
+            }
+
+            // =====================================================
+            // Wavelength to RGB
+            // =====================================================
+            function wavelengthToRGB(wl) {
+                let r = 0, g = 0, b = 0, factor = 1;
+                if (wl >= 380 && wl < 440) { r = -(wl - 440) / 60; b = 1; }
+                else if (wl >= 440 && wl < 490) { g = (wl - 440) / 50; b = 1; }
+                else if (wl >= 490 && wl < 510) { g = 1; b = -(wl - 510) / 20; }
+                else if (wl >= 510 && wl < 580) { r = (wl - 510) / 70; g = 1; }
+                else if (wl >= 580 && wl < 645) { r = 1; g = -(wl - 645) / 65; }
+                else if (wl >= 645 && wl <= 750) { r = 1; }
+
+                if (wl < 420) factor = 0.4 + 0.6 * (wl - 380) / 40;
+                else if (wl > 700) factor = 0.4 + 0.6 * (750 - wl) / 50;
+
+                return {
+                    r: Math.round(255 * Math.pow(r * factor, 0.8)),
+                    g: Math.round(255 * Math.pow(g * factor, 0.8)),
+                    b: Math.round(255 * Math.pow(b * factor, 0.8))
+                };
+            }
+
+            // =====================================================
+            // Data Calculation
+            // =====================================================
+            function getRows() {
+                if (state.mode === 'lab') {
+                    return LAB_DATA.map(d => {
+                        const Dm = Math.abs(d.Lm - d.Rm);
+                        const rm = Dm / 2;
+                        return { m: d.m, Lm: d.Lm, Rm: d.Rm, Dm, rm, r2: rm * rm };
+                    });
+                }
+                const lambdaCm = state.wavelength * 1e-7;
+                const rows = [];
+                for (let m = 1; m <= state.numRings; m++) {
+                    const theoRm = Math.sqrt((m * state.R * lambdaCm) / state.n);
+                    const rec = state.manual[m];
+                    const Lm = (rec && rec.Lm !== undefined) ? rec.Lm : (CENTER_CM + theoRm);
+                    const Rm = (rec && rec.Rm !== undefined) ? rec.Rm : (CENTER_CM - theoRm);
+                    const Dm = Math.abs(Lm - Rm);
+                    const rm = Dm / 2;
+                    rows.push({ m, Lm, Rm, Dm, rm, r2: rm * rm });
+                }
+                return rows;
+            }
+
+            function ensureCanvasSize(canvas, ctx, fallbackW, fallbackH) {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const w = rect.width > 10 ? Math.floor(rect.width) : fallbackW;
+                const h = rect.height > 10 ? Math.floor(rect.height) : fallbackH;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+                    canvas.width = Math.floor(w * dpr);
+                    canvas.height = Math.floor(h * dpr);
+                }
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                return { w, h };
+            }
+
+            // =====================================================
+            // Render Newton's Rings (Guaranteed Bright & Visible)
+            // =====================================================
+            function renderRings() {
+                const { w, h } = ensureCanvasSize(ringsCanvas, ringsCtx, 360, 360);
+                const cx = w / 2;
+                const cy = h / 2;
+                const rgb = wavelengthToRGB(state.wavelength);
+                const colorStr = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+
+                // Physical field-of-view radius in cm (covers ~0.18 cm each side)
+                const lambdaCm = state.wavelength * 1e-7;
+                const maxRingR = Math.sqrt((state.numRings * state.R * lambdaCm) / state.n);
+                const fovRadiusCm = Math.max(0.14, maxRingR * 1.18);
+                const pxPerCm = (Math.min(w, h) * 0.48) / fovRadiusCm;
+
+                // Clear with dark optical background
+                ringsCtx.fillStyle = '#030712';
+                ringsCtx.fillRect(0, 0, w, h);
+
+                // Subtle radial ambient glow so canvas is never dead black
+                const bgGlow = ringsCtx.createRadialGradient(cx, cy, 4, cx, cy, Math.min(w, h) * 0.5);
+                bgGlow.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.16)`);
+                bgGlow.addColorStop(0.7, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.05)`);
+                bgGlow.addColorStop(1, 'rgba(3, 7, 18, 0)');
+                ringsCtx.fillStyle = bgGlow;
+                ringsCtx.fillRect(0, 0, w, h);
+
+                // Draw smooth interference intensity rings (bright & dark fringes)
+                const maxDrawR = Math.min(w, h) * 0.52;
+                const step = 1.5;
+                for (let radPx = maxDrawR; radPx >= 1; radPx -= step) {
+                    const rCm = radPx / pxPerCm;
+                    // Phase for dark center: I = sin^2(pi * n * r^2 / (R * lambda))
+                    const phase = (Math.PI * state.n * rCm * rCm) / (state.R * lambdaCm);
+                    const intensity = Math.pow(Math.sin(phase), 2);
+                    // Slight fade near outer edge
+                    const edgeFade = 1 - Math.pow(radPx / (maxDrawR * 1.15), 2);
+                    const alpha = Math.max(0, Math.min(1, intensity * edgeFade * 0.95));
+
+                    ringsCtx.beginPath();
+                    ringsCtx.arc(cx, cy, radPx, 0, Math.PI * 2);
+                    ringsCtx.strokeStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha.toFixed(3)})`;
+                    ringsCtx.lineWidth = step + 0.9;
+                    ringsCtx.stroke();
+                }
+
+                // Crisp dark central contact spot
+                ringsCtx.beginPath();
+                ringsCtx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+                ringsCtx.fillStyle = '#020617';
+                ringsCtx.fill();
+
+                // Ring labels & selected highlight
+                const rows = getRows();
+                rows.forEach(row => {
+                    const rPx = row.rm * pxPerCm;
+                    if (rPx < 8 || rPx > maxDrawR) return;
+
+                    if (row.m === state.selectedM) {
+                        ringsCtx.save();
+                        ringsCtx.beginPath();
+                        ringsCtx.arc(cx, cy, rPx, 0, Math.PI * 2);
+                        ringsCtx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                        ringsCtx.lineWidth = 1.5;
+                        ringsCtx.setLineDash([5, 4]);
+                        ringsCtx.stroke();
+                        ringsCtx.restore();
+                    }
+
+                    if (state.showLabels && rPx > 14 && rPx < w * 0.46) {
+                        ringsCtx.save();
+                        ringsCtx.fillStyle = row.m === state.selectedM ? '#ffffff' : 'rgba(255,255,255,0.8)';
+                        ringsCtx.font = row.m === state.selectedM ? 'bold 11px JetBrains Mono, monospace' : '10px JetBrains Mono, monospace';
+                        ringsCtx.textAlign = 'center';
+                        ringsCtx.textBaseline = 'middle';
+                        ringsCtx.fillText(String(row.m), cx + rPx, cy - 10);
+                        ringsCtx.restore();
+                    }
+                });
+
+                // Crosshair
+                if (state.showCrosshair) {
+                    const offsetCm = state.positionCm - CENTER_CM;
+                    const crossX = cx + offsetCm * pxPerCm;
+
+                    ringsCtx.save();
+                    ringsCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+                    ringsCtx.lineWidth = 1;
+                    ringsCtx.beginPath();
+                    ringsCtx.moveTo(0, cy);
+                    ringsCtx.lineTo(w, cy);
+                    ringsCtx.stroke();
+
+                    ringsCtx.strokeStyle = '#ef4444';
+                    ringsCtx.lineWidth = 1.8;
+                    ringsCtx.shadowColor = 'rgba(239, 68, 68, 0.75)';
+                    ringsCtx.shadowBlur = 6;
+                    ringsCtx.beginPath();
+                    ringsCtx.moveTo(crossX, 0);
+                    ringsCtx.lineTo(crossX, h);
+                    ringsCtx.stroke();
+
+                    ringsCtx.fillStyle = '#ef4444';
+                    ringsCtx.beginPath();
+                    ringsCtx.arc(crossX, cy, 3.8, 0, Math.PI * 2);
+                    ringsCtx.fill();
+                    ringsCtx.restore();
+                }
+
+                // Store scale for pointer dragging
+                ringsCanvas._pxPerCm = pxPerCm;
+
+                // Update floating badges
+                document.getElementById('badgePos').textContent = state.positionCm.toFixed(3) + ' cm';
+                document.getElementById('badgeOffset').textContent = Math.abs(state.positionCm - CENTER_CM).toFixed(4) + ' cm';
+            }
+
+            // =====================================================
+            // Render Main Scale & Vernier Ruler (3.75 - 4.25 cm)
+            // =====================================================
+            function renderRuler() {
+                const { w, h } = ensureCanvasSize(rulerCanvas, rulerCtx, 340, 92);
+                const centerX = w / 2;
+                const pxPerCm = w / 0.38; // visible window around current reading
+
+                rulerCtx.fillStyle = '#070b14';
+                rulerCtx.fillRect(0, 0, w, h);
+
+                const mainY = 48;
+                rulerCtx.strokeStyle = '#475569';
+                rulerCtx.lineWidth = 1.5;
+                rulerCtx.beginPath();
+                rulerCtx.moveTo(0, mainY);
+                rulerCtx.lineTo(w, mainY);
+                rulerCtx.stroke();
+
+                rulerCtx.font = '10px JetBrains Mono, monospace';
+                rulerCtx.textAlign = 'center';
+                rulerCtx.textBaseline = 'bottom';
+
+                for (let step = 375; step <= 425; step++) {
+                    const val = step / 100;
+                    const x = centerX + (val - state.positionCm) * pxPerCm;
+                    if (x < -20 || x > w + 20) continue;
+
+                    const isMajor = step % 10 === 0;
+                    const isMid = !isMajor && step % 5 === 0;
+                    const tickH = isMajor ? 22 : (isMid ? 14 : 8);
+
+                    rulerCtx.strokeStyle = isMajor ? '#f8fafc' : (isMid ? '#94a3b8' : '#475569');
+                    rulerCtx.lineWidth = isMajor ? 1.5 : 1;
+                    rulerCtx.beginPath();
+                    rulerCtx.moveTo(x, mainY);
+                    rulerCtx.lineTo(x, mainY - tickH);
+                    rulerCtx.stroke();
+
+                    if (isMajor || isMid) {
+                        rulerCtx.fillStyle = isMajor ? '#f8fafc' : '#94a3b8';
+                        rulerCtx.fillText(val.toFixed(2), x, mainY - tickH - 3);
+                    }
+                }
+
+                // Vernier strip below
+                rulerCtx.fillStyle = '#1e293b';
+                rulerCtx.fillRect(0, mainY + 2, w, h - mainY - 2);
+                const vernierStepPx = 0.009 * pxPerCm;
+                for (let i = -5; i <= 5; i++) {
+                    const vx = centerX + i * vernierStepPx;
+                    const isZero = i === 0;
+                    rulerCtx.strokeStyle = isZero ? '#ef4444' : '#64748b';
+                    rulerCtx.lineWidth = isZero ? 2 : 1;
+                    rulerCtx.beginPath();
+                    rulerCtx.moveTo(vx, mainY + 2);
+                    rulerCtx.lineTo(vx, mainY + (isZero ? 22 : 13));
+                    rulerCtx.stroke();
+                }
+
+                rulerCtx.fillStyle = '#cbd5e1';
+                rulerCtx.font = 'bold 9px Inter, sans-serif';
+                rulerCtx.textAlign = 'center';
+                rulerCtx.textBaseline = 'top';
+                rulerCtx.fillText('VERNIER INDEX', centerX, mainY + 25);
+
+                // Red indicator line
+                rulerCtx.strokeStyle = '#ef4444';
+                rulerCtx.lineWidth = 2;
+                rulerCtx.beginPath();
+                rulerCtx.moveTo(centerX, 0);
+                rulerCtx.lineTo(centerX, mainY);
+                rulerCtx.stroke();
+
+                // Update digital breakdown
+                const msr = Math.floor((state.positionCm + 1e-9) / PITCH_CM) * PITCH_CM;
+                const frac = ((state.positionCm % PITCH_CM) + PITCH_CM) % PITCH_CM;
+                const csr = Math.round(frac / LEAST_COUNT) % DRUM_DIVISIONS;
+
+                document.getElementById('msrVal').textContent = msr.toFixed(3) + ' cm';
+                document.getElementById('csrVal').textContent = `${csr} / ${DRUM_DIVISIONS}`;
+                document.getElementById('totalVal').textContent = state.positionCm.toFixed(3) + ' cm';
+
+                // Rotate SVG Micrometer Drum
+                const deg = -(frac / PITCH_CM) * 360;
+                drumRotor.setAttribute('transform', `rotate(${deg.toFixed(2)} 70 70)`);
+                drumCenterNum.textContent = String(csr).padStart(2, '0');
+            }
+
+            // =====================================================
+            // Render Best-Fit Regression Graph (r_m^2 * 10^-3 vs m)
+            // =====================================================
+            function renderGraph() {
+                const { w, h } = ensureCanvasSize(graphCanvas, graphCtx, 340, 260);
+                const rows = getRows();
+                const rgb = wavelengthToRGB(state.wavelength);
+                const colorStr = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+
+                graphCtx.fillStyle = '#070b14';
+                graphCtx.fillRect(0, 0, w, h);
+
+                const padL = 50, padR = 20, padT = 20, padB = 38;
+                const plotW = w - padL - padR;
+                const plotH = h - padT - padB;
+                const maxM = Math.max(5, rows.length);
+                const maxY = Math.max(...rows.map(d => d.r2 * 1000), 1) * 1.18;
+
+                const xPx = (m) => padL + (m / maxM) * plotW;
+                const yPx = (y) => padT + plotH - (y / maxY) * plotH;
+
+                // Grid
+                graphCtx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+                graphCtx.lineWidth = 1;
+                graphCtx.font = '10px JetBrains Mono, monospace';
+                graphCtx.fillStyle = '#94a3b8';
+
+                graphCtx.textAlign = 'right';
+                graphCtx.textBaseline = 'middle';
+                for (let i = 0; i <= 5; i++) {
+                    const yVal = (maxY / 5) * i;
+                    const py = yPx(yVal);
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(padL, py);
+                    graphCtx.lineTo(w - padR, py);
+                    graphCtx.stroke();
+                    graphCtx.fillText(yVal.toFixed(1), padL - 6, py);
+                }
+
+                graphCtx.textAlign = 'center';
+                graphCtx.textBaseline = 'top';
+                for (let m = 0; m <= maxM; m += Math.max(1, Math.ceil(maxM / 6))) {
+                    const px = xPx(m);
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(px, padT);
+                    graphCtx.lineTo(px, padT + plotH);
+                    graphCtx.stroke();
+                    graphCtx.fillText(String(m), px, padT + plotH + 6);
+                }
+
+                // Axes
+                graphCtx.strokeStyle = '#64748b';
+                graphCtx.lineWidth = 1.5;
+                graphCtx.beginPath();
+                graphCtx.moveTo(padL, padT);
+                graphCtx.lineTo(padL, padT + plotH);
+                graphCtx.lineTo(w - padR, padT + plotH);
+                graphCtx.stroke();
+
+                // Axis Labels
+                graphCtx.fillStyle = '#e2e8f0';
+                graphCtx.font = 'bold 11px Inter, sans-serif';
+                graphCtx.textAlign = 'center';
+                graphCtx.fillText('Ring Number (m)', padL + plotW / 2, h - 14);
+
+                graphCtx.save();
+                graphCtx.translate(14, padT + plotH / 2);
+                graphCtx.rotate(-Math.PI / 2);
+                graphCtx.fillText('rₘ² × 10⁻³ (cm²)', 0, 0);
+                graphCtx.restore();
+
+                // Least Squares Fit
+                let sX = 0, sY = 0, sXY = 0, sX2 = 0;
+                rows.forEach(d => {
+                    const y = d.r2 * 1000;
+                    sX += d.m;
+                    sY += y;
+                    sXY += d.m * y;
+                    sX2 += d.m * d.m;
+                });
+                const nPts = rows.length;
+                const denom = nPts * sX2 - sX * sX;
+                const slopeScaled = denom ? (nPts * sXY - sX * sY) / denom : 0;
+                const interceptScaled = nPts ? (sY - slopeScaled * sX) / nPts : 0;
+
+                // Line
+                graphCtx.save();
+                graphCtx.strokeStyle = colorStr;
+                graphCtx.lineWidth = 2.2;
+                graphCtx.beginPath();
+                graphCtx.moveTo(xPx(0), yPx(Math.max(0, interceptScaled)));
+                graphCtx.lineTo(xPx(maxM), yPx(slopeScaled * maxM + interceptScaled));
+                graphCtx.stroke();
+                graphCtx.restore();
+
+                // Points
+                rows.forEach(d => {
+                    const px = xPx(d.m);
+                    const py = yPx(d.r2 * 1000);
+                    const isSel = d.m === state.selectedM;
+                    graphCtx.beginPath();
+                    graphCtx.arc(px, py, isSel ? 5.5 : 3.8, 0, Math.PI * 2);
+                    graphCtx.fillStyle = isSel ? '#ffffff' : colorStr;
+                    graphCtx.fill();
+                    graphCtx.strokeStyle = isSel ? colorStr : '#0f172a';
+                    graphCtx.lineWidth = 1.8;
+                    graphCtx.stroke();
+                });
+
+                const sign = interceptScaled >= 0 ? '+' : '-';
+                document.getElementById('fitEqText').textContent = `y = ${slopeScaled.toFixed(3)}x ${sign} ${Math.abs(interceptScaled).toFixed(3)} (×10⁻³ cm²)`;
+                document.getElementById('slopeBadge').textContent = `Slope: ${slopeScaled.toFixed(3)}×10⁻³`;
+
+                const derivedR = ((slopeScaled * 1e-3) * state.n) / (state.wavelength * 1e-7);
+                document.getElementById('derivedRVal').textContent = `${derivedR.toFixed(1)} cm`;
+                document.getElementById('derivedLambdaVal').textContent = `${state.wavelength} nm`;
+            }
+
+            // =====================================================
+            // Update Table & Theme
+            // =====================================================
+            function updateAll() {
+                const rgb = wavelengthToRGB(state.wavelength);
+                const colorStr = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+                const glowStr = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`;
+
+                document.documentElement.style.setProperty('--accent-color', colorStr);
+                document.documentElement.style.setProperty('--accent-glow', glowStr);
+                document.getElementById('colorSwatch').style.backgroundColor = colorStr;
+                document.getElementById('logoBadge').style.color = colorStr;
+                document.getElementById('logoBadge').style.borderColor = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.45)`;
+
+                document.getElementById('positionSlider').value = state.positionCm.toFixed(3);
+
+                const badge = document.getElementById('tableModeBadge');
+                if (state.mode === 'lab') {
+                    badge.textContent = 'Actual Lab Data';
+                    badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                } else if (state.mode === 'manual') {
+                    badge.textContent = 'Recorded';
+                    badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                } else {
+                    badge.textContent = 'Theoretical';
+                    badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+                }
+
+                // Populate table
+                const rows = getRows();
+                const tbody = document.getElementById('dataTableBody');
+                tbody.innerHTML = '';
+                rows.forEach(r => {
+                    const tr = document.createElement('tr');
+                    const isSel = r.m === state.selectedM;
+                    tr.className = isSel
+                        ? 'bg-amber-500/15 text-white font-bold cursor-pointer'
+                        : 'hover:bg-slate-800/60 text-slate-300 cursor-pointer';
+                    tr.innerHTML = `
+                        <td class="py-2 px-2">${r.m}</td>
+                        <td class="py-2 px-2">${r.Lm.toFixed(3)}</td>
+                        <td class="py-2 px-2">${r.Rm.toFixed(3)}</td>
+                        <td class="py-2 px-2 text-emerald-400">${r.Dm.toFixed(3)}</td>
+                        <td class="py-2 px-2 text-cyan-400">${r.rm.toFixed(4)}</td>
+                        <td class="py-2 px-2 text-amber-400">${r.r2.toFixed(6)}</td>
+                    `;
+                    tr.addEventListener('click', () => {
+                        state.selectedM = r.m;
+                        document.getElementById('recordOrderSelect').value = String(Math.min(6, r.m));
+                        setPosition(CENTER_CM + r.rm);
+                    });
+                    tbody.appendChild(tr);
+                });
+
+                renderRings();
+                renderRuler();
+                renderGraph();
+            }
+
+            function setPosition(newPos) {
+                state.positionCm = Math.max(MIN_POS_CM, Math.min(MAX_POS_CM, Number(newPos.toFixed(3))));
+                document.getElementById('positionSlider').value = state.positionCm.toFixed(3);
+                renderRings();
+                renderRuler();
+            }
+
+            // =====================================================
+            // Event Listeners
+            // =====================================================
+            document.getElementById('positionSlider').addEventListener('input', (e) => {
+                setPosition(parseFloat(e.target.value));
+            });
+
+            document.querySelectorAll('.step-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setPosition(state.positionCm + parseFloat(btn.dataset.step));
+                });
+            });
+
+            document.getElementById('centerBtn').addEventListener('click', () => setPosition(CENTER_CM));
+
+            document.getElementById('recordLmBtn').addEventListener('click', () => {
+                const m = parseInt(document.getElementById('recordOrderSelect').value, 10);
+                state.mode = 'manual';
+                if (!state.manual[m]) state.manual[m] = {};
+                state.manual[m].Lm = Number(state.positionCm.toFixed(3));
+                state.selectedM = m;
+                updateAll();
+                showToast(`Recorded L${m} = ${state.positionCm.toFixed(3)} cm`);
+            });
+
+            document.getElementById('recordRmBtn').addEventListener('click', () => {
+                const m = parseInt(document.getElementById('recordOrderSelect').value, 10);
+                state.mode = 'manual';
+                if (!state.manual[m]) state.manual[m] = {};
+                state.manual[m].Rm = Number(state.positionCm.toFixed(3));
+                state.selectedM = m;
+                updateAll();
+                showToast(`Recorded R${m} = ${state.positionCm.toFixed(3)} cm`);
+            });
+
+            document.getElementById('toggleCrosshair').addEventListener('change', (e) => {
+                state.showCrosshair = e.target.checked;
+                renderRings();
+            });
+
+            document.getElementById('toggleLabels').addEventListener('change', (e) => {
+                state.showLabels = e.target.checked;
+                renderRings();
+            });
+
+            document.getElementById('wavelengthSlider').addEventListener('input', (e) => {
+                state.wavelength = parseInt(e.target.value, 10);
+                document.getElementById('wavelengthVal').textContent = state.wavelength + ' nm';
+                if (state.mode === 'lab') state.mode = 'theoretical';
+                updateAll();
+            });
+
+            document.getElementById('radiusSlider').addEventListener('input', (e) => {
+                state.R = parseFloat(e.target.value);
+                document.getElementById('radiusVal').textContent = state.R.toFixed(1) + ' cm';
+                if (state.mode === 'lab') state.mode = 'theoretical';
+                updateAll();
+            });
+
+            document.getElementById('ringsSlider').addEventListener('input', (e) => {
+                state.numRings = parseInt(e.target.value, 10);
+                document.getElementById('ringsVal').textContent = String(state.numRings);
+                if (state.selectedM > state.numRings) state.selectedM = state.numRings;
+                if (state.mode === 'lab') state.mode = 'theoretical';
+                updateAll();
+            });
+
+            document.querySelectorAll('.n-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.n = parseFloat(btn.dataset.n);
+                    document.getElementById('nVal').textContent = state.n.toFixed(2);
+                    document.querySelectorAll('.n-btn').forEach(b => {
+                        b.className = 'n-btn py-2 px-1 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition';
+                    });
+                    btn.className = 'n-btn py-2 px-1 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/50 transition';
+                    if (state.mode === 'lab') state.mode = 'theoretical';
+                    updateAll();
+                });
+            });
+
+            document.getElementById('loadLabDataBtn').addEventListener('click', () => {
+                state.wavelength = 590;
+                state.R = 42.0;
+                state.numRings = 5;
+                state.n = 1.00;
+                state.selectedM = 5;
+                state.mode = 'lab';
+                state.positionCm = 4.111;
+
+                document.getElementById('wavelengthSlider').value = 590;
+                document.getElementById('wavelengthVal').textContent = '590 nm';
+                document.getElementById('radiusSlider').value = 42;
+                document.getElementById('radiusVal').textContent = '42.0 cm';
+                document.getElementById('ringsSlider').value = 5;
+                document.getElementById('ringsVal').textContent = '5';
+                document.getElementById('nVal').textContent = '1.00';
+
+                updateAll();
+                showToast('Loaded your lab readings (590 nm, m = 1 to 5)');
+            });
+
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                state.wavelength = 590;
+                state.R = 42.0;
+                state.numRings = 6;
+                state.n = 1.00;
+                state.positionCm = CENTER_CM;
+                state.selectedM = 1;
+                state.mode = 'theoretical';
+                state.manual = {};
+
+                document.getElementById('wavelengthSlider').value = 590;
+                document.getElementById('wavelengthVal').textContent = '590 nm';
+                document.getElementById('radiusSlider').value = 42;
+                document.getElementById('radiusVal').textContent = '42.0 cm';
+                document.getElementById('ringsSlider').value = 6;
+                document.getElementById('ringsVal').textContent = '6';
+                document.getElementById('nVal').textContent = '1.00';
+
+                updateAll();
+                showToast('Simulation reset to default values');
+            });
+
+            // Pointer Drag on Rings Canvas
+            let draggingRings = false;
+            function updateFromRingsPointer(clientX) {
+                const rect = ringsCanvas.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const pxPerCm = ringsCanvas._pxPerCm || (rect.width * 2.5);
+                setPosition(CENTER_CM + (clientX - cx) / pxPerCm);
+            }
+            ringsCanvas.addEventListener('pointerdown', (e) => {
+                draggingRings = true;
+                ringsCanvas.setPointerCapture(e.pointerId);
+                updateFromRingsPointer(e.clientX);
+            });
+            ringsCanvas.addEventListener('pointermove', (e) => {
+                if (draggingRings) updateFromRingsPointer(e.clientX);
+            });
+            ringsCanvas.addEventListener('pointerup', () => draggingRings = false);
+            ringsCanvas.addEventListener('pointercancel', () => draggingRings = false);
+
+            // Pointer Drag on Ruler Canvas
+            let draggingRuler = false, rulerStartX = 0, rulerStartPos = CENTER_CM;
+            rulerCanvas.addEventListener('pointerdown', (e) => {
+                draggingRuler = true;
+                rulerStartX = e.clientX;
+                rulerStartPos = state.positionCm;
+                rulerCanvas.setPointerCapture(e.pointerId);
+            });
+            rulerCanvas.addEventListener('pointermove', (e) => {
+                if (!draggingRuler) return;
+                const pxPerCm = (rulerCanvas.getBoundingClientRect().width || 320) / 0.38;
+                setPosition(rulerStartPos - (e.clientX - rulerStartX) / pxPerCm);
+            });
+            rulerCanvas.addEventListener('pointerup', () => draggingRuler = false);
+            rulerCanvas.addEventListener('pointercancel', () => draggingRuler = false);
+
+            // Rotate Micrometer Drum with Pointer Drag & Mouse Wheel
+            let draggingDrum = false, lastAngle = 0;
+            function getDrumAngle(clientX, clientY) {
+                const r = drumSvgWrapper.getBoundingClientRect();
+                return Math.atan2(clientY - (r.top + r.height / 2), clientX - (r.left + r.width / 2));
+            }
+            drumSvgWrapper.addEventListener('pointerdown', (e) => {
+                draggingDrum = true;
+                lastAngle = getDrumAngle(e.clientX, e.clientY);
+                drumSvgWrapper.setPointerCapture(e.pointerId);
+            });
+            drumSvgWrapper.addEventListener('pointermove', (e) => {
+                if (!draggingDrum) return;
+                const a = getDrumAngle(e.clientX, e.clientY);
+                let delta = a - lastAngle;
+                if (delta > Math.PI) delta -= Math.PI * 2;
+                if (delta < -Math.PI) delta += Math.PI * 2;
+                lastAngle = a;
+                setPosition(state.positionCm + (delta / (Math.PI * 2)) * PITCH_CM);
+            });
+            drumSvgWrapper.addEventListener('pointerup', () => draggingDrum = false);
+            drumSvgWrapper.addEventListener('pointercancel', () => draggingDrum = false);
+            drumSvgWrapper.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                setPosition(state.positionCm + (e.deltaY < 0 ? LEAST_COUNT : -LEAST_COUNT));
+            }, { passive: false });
+
+            // =====================================================
+            // Safe Initialization & ResizeObserver
+            // =====================================================
+            buildDrumTicks();
+            updateAll();
+
+            window.addEventListener('DOMContentLoaded', updateAll);
+            window.addEventListener('load', updateAll);
+            window.addEventListener('resize', updateAll);
+
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => {
+                    renderRings();
+                    renderRuler();
+                    renderGraph();
+                });
+                ro.observe(ringsViewport);
+                ro.observe(rulerContainer);
+                ro.observe(graphContainer);
+            }
+        })();
+    </script>
+</body>
+</html>
